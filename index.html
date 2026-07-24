@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>虚拟辅导员</title>
+<style>
+/* ===== Reset & Base ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --dark: #1A1A2E;
+  --purple-start: #667EEA;
+  --purple-end: #764BA2;
+  --bubble-gray: #F1F4F9;
+  --bubble-white: #FFFFFF;
+  --text-primary: #1A1A2E;
+  --text-secondary: #6B7280;
+  --text-light: #9CA3AF;
+  --bg: #F8F9FC;
+  --shadow: 0 2px 12px rgba(0,0,0,0.05);
+  --shadow-card: 0 4px 20px rgba(0,0,0,0.06);
+  --radius: 20px;
+  --radius-sm: 12px;
+}
+
+html, body {
+  height: 100%;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  background: #E8ECF1;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+
+/* ===== App Shell ===== */
+.app {
+  max-width: 430px;
+  margin: 0 auto;
+  height: 100%;
+  height: 100dvh;
+  background: var(--bg);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: 0 0 60px rgba(0,0,0,0.12);
+}
+
+/* ===== Fixed Header ===== */
+.app-header {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 100%;
+  max-width: 430px;
+  z-index: 100;
+  background: var(--dark);
+  box-shadow: 0 4px 20px rgba(0,0,0,0.1);
+}
+
+.header-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: rgba(255,255,255,0.92);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border-bottom: 1px solid rgba(0,0,0,0.05);
+}
+
+.back-btn {
+  width: 32px; height: 32px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; color: var(--text-primary); cursor: pointer;
+  border-radius: 50%; transition: background 0.2s ease;
+  border: none; background: transparent;
+}
+.back-btn:active { background: rgba(0,0,0,0.05); }
+
+.page-title {
+  font-size: 16px; font-weight: 600;
+  color: var(--text-primary); letter-spacing: 0.3px;
+}
+
+.source-btn {
+  font-size: 14px; font-weight: 500; color: #10B981;
+  cursor: pointer; padding: 4px 8px; border-radius: 6px;
+  transition: background 0.2s ease; background: none; border: none;
+}
+.source-btn:active { background: rgba(16,185,129,0.08); }
+
+/* Dark agent header */
+.header-agent {
+  display: flex; align-items: center; gap: 14px;
+  padding: 16px 20px 22px;
+  background: var(--dark);
+  position: relative; overflow: hidden;
+}
+.header-agent::before {
+  content: ''; position: absolute; top: -40px; right: -30px;
+  width: 140px; height: 140px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(102,126,234,0.18) 0%, transparent 70%);
+}
+
+.agent-avatar {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: #4C4C8A; position: relative; flex-shrink: 0; z-index: 1;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.25);
+}
+.agent-avatar::before {
+  content: ''; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px; height: 28px; border-radius: 50%; background: #6B6B9E;
+}
+.agent-avatar::after {
+  content: ''; position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 12px; height: 12px; border-radius: 50%; background: #3A3A6E;
+}
+
+.agent-info { z-index: 1; }
+.agent-name { font-size: 18px; font-weight: 700; color: #fff; letter-spacing: 0.3px; margin-bottom: 2px; }
+.agent-status { display: flex; align-items: center; gap: 6px; font-size: 13px; color: rgba(255,255,255,0.72); }
+.status-dot { width: 7px; height: 7px; border-radius: 50%; background: #4ADE80; box-shadow: 0 0 6px rgba(74,222,128,0.6); }
+
+/* ===== Main Scrollable Content ===== */
+.main-content {
+  flex: 1; overflow-y: auto; overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 20px;
+  scroll-behavior: smooth;
+  padding-top: 152px;
+  padding-bottom: 140px;
+}
+.main-content::-webkit-scrollbar { display: none; }
+
+/* ===== View Containers ===== */
+.view { display: none; animation: fadeSlideUp 0.4s ease-out; }
+.view.active { display: block; }
+
+@keyframes fadeSlideUp {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* ===== Chat View ===== */
+.chat-messages {
+  display: flex; flex-direction: column; gap: 14px; padding-top: 12px;
+}
+
+/* AI message */
+.ai-message {
+  display: flex; align-items: flex-start; gap: 10px;
+}
+.ai-message .agent-avatar {
+  width: 38px; height: 38px; flex-shrink: 0;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+}
+.ai-message .agent-avatar::before { width: 21px; height: 21px; }
+.ai-message .agent-avatar::after { width: 9px; height: 9px; }
+
+.ai-bubble-wrapper { flex: 1; min-width: 0; }
+
+.ai-bubble {
+  background: var(--bubble-white);
+  border-radius: var(--radius);
+  border-top-left-radius: 4px;
+  padding: 14px 16px;
+  box-shadow: var(--shadow);
+  position: relative;
+  font-size: 14.5px;
+  line-height: 1.7;
+  color: var(--text-primary);
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+.ai-bubble::before {
+  content: ''; position: absolute; top: 0; left: -8px;
+  width: 0; height: 0;
+  border-right: 8px solid var(--bubble-white);
+  border-bottom: 8px solid transparent;
+}
+
+/* Links inside AI bubble */
+.ai-bubble a {
+  color: var(--purple-start);
+  text-decoration: underline;
+  word-break: break-all;
+}
+
+.cursor-blink {
+  display: inline-block; width: 2px; height: 16px;
+  background: var(--purple-start); margin-left: 1px;
+  vertical-align: text-bottom;
+  animation: blink 0.8s step-end infinite;
+}
+@keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0;} }
+
+/* User message */
+.user-message {
+  display: flex; justify-content: flex-end;
+  animation: fadeSlideUp 0.3s ease-out;
+}
+.user-bubble {
+  background: linear-gradient(135deg, var(--purple-start), var(--purple-end));
+  color: #fff;
+  border-radius: var(--radius);
+  border-top-right-radius: 4px;
+  padding: 12px 16px;
+  max-width: 82%;
+  font-size: 14.5px;
+  line-height: 1.6;
+  box-shadow: 0 4px 12px rgba(102,126,234,0.2);
+  word-break: break-word;
+}
+
+/* Fallback message (no match) */
+.ai-fallback .ai-bubble {
+  background: #FFF8F0;
+  border: 1px dashed rgba(102,126,234,0.25);
+}
+.ai-fallback .ai-bubble::before {
+  border-right-color: #FFF8F0;
+}
+
+/* Typing indicator */
+.typing-indicator {
+  display: flex; align-items: flex-start; gap: 10px;
+  padding: 8px 0;
+}
+.typing-dots {
+  display: flex; align-items: center; gap: 4px;
+  padding: 14px 16px;
+  background: var(--bubble-white);
+  border-radius: var(--radius);
+  border-top-left-radius: 4px;
+  box-shadow: var(--shadow);
+}
+.typing-dots span {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--purple-start);
+  opacity: 0.4;
+  animation: dotBounce 1.4s ease-in-out infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes dotBounce {
+  0%, 60%, 100% { opacity: 0.4; transform: translateY(0); }
+  30% { opacity: 1; transform: translateY(-4px); }
+}
+
+/* Quick Questions */
+.quick-section { margin-top: 20px; }
+.quick-chips { display: flex; flex-wrap: wrap; gap: 10px; }
+.quick-chip {
+  display: inline-flex; align-items: center;
+  padding: 10px 16px; border-radius: 100px;
+  font-size: 14px; font-weight: 500;
+  color: var(--text-primary);
+  background: var(--bubble-white);
+  border: 1px solid rgba(0,0,0,0.06);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none; white-space: nowrap;
+}
+.quick-chip:active { transform: scale(0.96); background: #EEF1F7; }
+
+/* ===== Input Bar ===== */
+.input-bar {
+  position: fixed; bottom: 64px;
+  left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 430px; z-index: 100;
+  padding: 10px 16px;
+  background: var(--bg);
+  border-top: 1px solid rgba(0,0,0,0.04);
+  display: flex; align-items: center; gap: 10px;
+}
+.input-bar.hidden { display: none; }
+
+.question-input {
+  flex: 1; border: none; outline: none;
+  background: var(--bubble-white);
+  border-radius: 100px;
+  padding: 12px 18px;
+  font-size: 14.5px; font-family: inherit;
+  color: var(--text-primary);
+  box-shadow: var(--shadow);
+  transition: box-shadow 0.2s ease;
+}
+.question-input:focus { box-shadow: 0 2px 12px rgba(102,126,234,0.15); }
+.question-input::placeholder { color: var(--text-light); }
+
+.send-btn {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, var(--purple-start), var(--purple-end));
+  color: #fff; font-size: 16px; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 4px 12px rgba(102,126,234,0.3);
+  flex-shrink: 0; transition: transform 0.2s ease;
+}
+.send-btn:active { transform: scale(0.92); }
+
+/* ===== Home View ===== */
+.home-placeholder {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; padding: 60px 20px; text-align: center;
+}
+.home-icon {
+  width: 80px; height: 80px; border-radius: 24px;
+  background: linear-gradient(135deg, var(--purple-start), var(--purple-end));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 36px; margin-bottom: 20px;
+  box-shadow: 0 8px 24px rgba(102,126,234,0.25);
+}
+.home-title { font-size: 18px; font-weight: 700; color: var(--text-primary); margin-bottom: 8px; }
+.home-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.7; }
+
+/* ===== Knowledge Base View ===== */
+.kb-header { padding-top: 12px; margin-bottom: 16px; }
+.kb-title { font-size: 20px; font-weight: 700; color: var(--text-primary); letter-spacing: 0.2px; }
+.kb-subtitle { font-size: 13px; color: var(--text-light); margin-top: 4px; }
+
+.cards-scroll { display: flex; flex-direction: column; gap: 12px; padding-bottom: 10px; }
+
+.knowledge-card {
+  width: 100%; background: var(--bubble-white);
+  border-radius: var(--radius); padding: 16px;
+  box-shadow: var(--shadow-card); cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  display: flex; flex-direction: column;
+}
+.knowledge-card:active { transform: scale(0.98); box-shadow: 0 2px 8px rgba(0,0,0,0.04); }
+
+.card-tag {
+  display: inline-block; align-self: flex-start;
+  font-size: 12px; font-weight: 600;
+  padding: 5px 10px; border-radius: 100px;
+  margin-bottom: 12px; letter-spacing: 0.2px;
+}
+.tag-reward { background: rgba(102,126,234,0.1); color: #667EEA; }
+.tag-security { background: rgba(16,185,129,0.1); color: #059669; }
+.tag-campus { background: rgba(245,158,11,0.1); color: #D97706; }
+.tag-party { background: rgba(239,68,68,0.1); color: #DC2626; }
+
+.card-items {
+  flex: 1; list-style: none;
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 14px;
+}
+.card-items li {
+  font-size: 13.5px; line-height: 1.5; color: var(--text-secondary);
+  padding-left: 14px; position: relative;
+}
+.card-items li::before {
+  content: ''; position: absolute; left: 0; top: 10px;
+  width: 5px; height: 5px; border-radius: 50%; background: var(--text-light);
+}
+
+.card-footer {
+  display: flex; align-items: center; gap: 4px;
+  font-size: 12.5px; font-weight: 600; color: var(--purple-start);
+  border-top: 1px solid rgba(0,0,0,0.04); padding-top: 12px;
+}
+.card-arrow {
+  display: inline-block; width: 16px; height: 1.5px;
+  background: var(--purple-start); position: relative;
+  transition: width 0.2s ease;
+}
+.card-arrow::after {
+  content: ''; position: absolute; right: -1px; top: -3px;
+  width: 0; height: 0;
+  border-left: 6px solid var(--purple-start);
+  border-top: 4px solid transparent;
+  border-bottom: 4px solid transparent;
+}
+.knowledge-card:active .card-arrow { width: 22px; }
+
+/* ===== Knowledge Base Detail (file list) ===== */
+.kb-back {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: none; border: none; cursor: pointer;
+  font-size: 14px; font-weight: 600; color: var(--purple-start);
+  padding: 10px 0; margin-bottom: 8px; font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+.kb-back:active { opacity: 0.6; }
+
+.file-list { display: flex; flex-direction: column; gap: 12px; padding-bottom: 10px; }
+
+.file-item {
+  background: var(--bubble-white);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow-card);
+  display: flex; flex-direction: column; gap: 12px;
+}
+.file-item-head { display: flex; align-items: center; gap: 12px; }
+.file-icon {
+  width: 42px; height: 42px; border-radius: 12px; flex-shrink: 0;
+  background: rgba(102,126,234,0.1); color: #667EEA;
+  display: flex; align-items: center; justify-content: center; font-size: 19px;
+}
+.file-meta { flex: 1; min-width: 0; }
+.file-title { font-size: 15px; font-weight: 600; color: var(--text-primary); line-height: 1.4; }
+.file-sub { font-size: 12px; color: var(--text-light); margin-top: 3px; }
+
+.file-actions { display: flex; gap: 10px; }
+.file-btn {
+  flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 11px 0; border-radius: 100px; font-size: 13.5px; font-weight: 600;
+  cursor: pointer; border: none; font-family: inherit;
+  transition: transform 0.15s ease; -webkit-tap-highlight-color: transparent;
+}
+.file-btn:active { transform: scale(0.97); }
+.file-btn-view {
+  background: linear-gradient(135deg, var(--purple-start), var(--purple-end));
+  color: #fff; box-shadow: 0 4px 12px rgba(102,126,234,0.25);
+}
+.file-btn-download { background: #F1F4F9; color: var(--text-primary); }
+
+.kb-empty {
+  text-align: center; color: var(--text-light);
+  padding: 60px 20px; font-size: 14px; line-height: 1.7;
+}
+
+/* ===== Bottom Tab Bar ===== */
+.bottom-bar {
+  position: fixed; bottom: 0;
+  left: 50%; transform: translateX(-50%);
+  width: 100%; max-width: 430px; z-index: 100;
+  display: flex; justify-content: space-around; align-items: center;
+  padding: 6px 0;
+  padding-bottom: calc(6px + env(safe-area-inset-bottom, 0px));
+  background: var(--dark);
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+.tab-btn {
+  display: flex; flex-direction: column; align-items: center;
+  justify-content: center; gap: 4px; padding: 6px 20px;
+  border: none; background: transparent;
+  color: rgba(255,255,255,0.55);
+  font-size: 11px; font-weight: 500; font-family: inherit;
+  cursor: pointer; transition: all 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+.tab-btn.active { color: #fff; }
+.tab-btn .tab-icon {
+  width: 24px; height: 24px;
+  display: flex; align-items: center; justify-content: center;
+  transition: transform 0.25s ease;
+}
+.tab-btn.active .tab-icon { transform: translateY(-1px); }
+.tab-btn svg {
+  stroke: currentColor; fill: none;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round;
+}
+
+/* ===== Toast ===== */
+.toast {
+  position: fixed; top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(0.9);
+  background: var(--dark); color: #fff;
+  padding: 12px 24px; border-radius: 100px;
+  font-size: 14px; font-weight: 500;
+  z-index: 200; opacity: 0; pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+}
+.toast.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+
+@media (min-width: 431px) { .app { border-radius: 0; } }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ===== Fixed Header ===== -->
+  <header class="app-header">
+    <div class="header-topbar">
+      <button class="back-btn" onclick="history.back()">&#8249;</button>
+      <span class="page-title">虚拟辅导员</span>
+      <button class="source-btn" onclick="showToast('源码功能开发中')">源码</button>
+    </div>
+    <div class="header-agent">
+      <div class="agent-avatar"></div>
+      <div class="agent-info">
+        <div class="agent-name">虚拟辅导员</div>
+        <div class="agent-status"><span class="status-dot"></span> 在线 · 随时为你解答</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===== Main Scrollable Content ===== -->
+  <div class="main-content" id="mainContent">
+
+    <!-- 对话 View -->
+    <div class="view active" id="chatView">
+      <div class="chat-messages" id="chatMessages">
+        <div class="ai-message" id="welcomeMessage">
+          <div class="agent-avatar"></div>
+          <div class="ai-bubble-wrapper">
+            <div class="ai-bubble">
+              <span id="typewriterText"></span>
+              <span class="cursor-blink" id="cursor"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="quick-section">
+        <div class="quick-chips">
+          <div class="quick-chip" data-question="报到要带什么？">报到要带什么？</div>
+          <div class="quick-chip" data-question="宿舍条件如何？">宿舍条件如何？</div>
+          <div class="quick-chip" data-question="怎么选选修课？">怎么选选修课？</div>
+          <div class="quick-chip" data-question="想家了怎么办？">想家了怎么办？</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 首页 View -->
+    <div class="view" id="homeView">
+      <div class="home-placeholder">
+        <div class="home-icon">🏠</div>
+        <div class="home-title">首页</div>
+        <div class="home-desc">这里是应用首页，后续可放置常用入口、公告通知等内容。</div>
+      </div>
+    </div>
+
+    <!-- 知识库 View -->
+    <div class="view" id="kbView">
+      <!-- 分类网格 -->
+      <div id="kbGrid">
+        <div class="kb-header">
+          <h2 class="kb-title">📚 知识库</h2>
+          <p class="kb-subtitle">按分类查阅学生管理相关政策与办事指南</p>
+        </div>
+        <div class="cards-scroll">
+          <div class="knowledge-card" data-category="reward">
+            <span class="card-tag tag-reward">📖 学分奖惩管理篇</span>
+            <ul class="card-items">
+              <li>二课学分</li><li>德育学分</li><li>评优评先</li><li>违纪处分</li>
+            </ul>
+            <div class="card-footer">查看详情 <span class="card-arrow"></span></div>
+          </div>
+          <div class="knowledge-card" data-category="security">
+            <span class="card-tag tag-security">🛡️ 学生保障管理篇</span>
+            <ul class="card-items">
+              <li>家庭经济困难认定</li><li>生源地助学贷款</li><li>医保政策</li>
+            </ul>
+            <div class="card-footer">查看详情 <span class="card-arrow"></span></div>
+          </div>
+          <div class="knowledge-card" data-category="campus">
+            <span class="card-tag tag-campus">🏫 校园内务管理篇</span>
+            <ul class="card-items">
+              <li>安全管理</li><li>宿舍管理</li>
+            </ul>
+            <div class="card-footer">查看详情 <span class="card-arrow"></span></div>
+          </div>
+          <div class="knowledge-card" data-category="party">
+            <span class="card-tag tag-party">🚩 党团建设管理篇</span>
+            <ul class="card-items">
+              <li>党员发展</li><li>团员发展</li>
+            </ul>
+            <div class="card-footer">查看详情 <span class="card-arrow"></span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 分类详情（文件列表） -->
+      <div id="kbDetail" style="display:none">
+        <button class="kb-back" onclick="showKbGrid()">‹ 返回分类</button>
+        <div class="kb-header">
+          <h2 class="kb-title" id="kbDetailTag"></h2>
+        </div>
+        <div class="file-list" id="kbFileList"></div>
+        <div class="kb-empty" id="kbEmpty" style="display:none">该分类暂无文件，敬请期待～</div>
+      </div>
+    </div>
+
+  </div><!-- /main-content -->
+
+  <!-- ===== Input Bar ===== -->
+  <div class="input-bar" id="inputBar">
+    <input type="text" class="question-input" id="questionInput" placeholder="输入你的问题...">
+    <button class="send-btn" id="sendBtn" aria-label="发送">&#10132;</button>
+  </div>
+
+  <!-- ===== Bottom Tab Bar ===== -->
+  <nav class="bottom-bar">
+    <button class="tab-btn active" data-tab="chat" onclick="switchTab('chat')">
+      <span class="tab-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      </span>
+      对话
+    </button>
+    <button class="tab-btn" data-tab="home" onclick="switchTab('home')">
+      <span class="tab-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
+      </span>
+      首页
+    </button>
+    <button class="tab-btn" data-tab="kb" onclick="switchTab('kb')">
+      <span class="tab-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+      </span>
+      知识库
+    </button>
+  </nav>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+</div><!-- /app -->
+
+<script>
+/* ================================================================
+   QA Data — 26 组问答（来自学生问答Excel）
+   ================================================================ */
+var qaData = [
+  { q: "如何请假？怎么请假？", a: "同学你好，请假流程是这样：1、先告诉辅导员请假缘由；2、辅导员同意后在企业微信一站式平台按模板交申请；3、填写清楚请假原因和起止时间，有就诊记录或证明材料要补充上传；4、提交后等辅导员审批通过才算正式请假，未经审批直接离校算旷课哦。" },
+  { q: "请假天数有限制吗？可以请多天吗？", a: "请假天数要看具体情况，正常办事一般一天够了。具体情况先与辅导员沟通。" },
+  { q: "未经请假审批直接离校会怎样？", a: "请假必须事先申请，没审批就走了是旷课哈。" },
+  { q: "学费怎么交？最迟什么时候交？在哪里交？", a: "学费在开学缴费的公众号上交哈，尽快交完要注册的。具体缴费方式看公众号指引就行。" },
+  { q: "学费可以缓交吗？怎么申请？", a: "需和辅导员沟通说明缓交原因和预计交齐时间。" },
+  { q: "医保可以不交吗？不在校参保怎么办理？", a: "原则上需提供相关证明方可不在校参保。不在校参保的话，交承诺书和不在校参保表格。务必确认已通过家庭或其他渠道完成参保，否则就医受影响需个人承担。" },
+  { q: "助学贷款下来了为什么还显示欠费？", a: "那个欠费表可能是贷款下发之前导出的，你已经交完了就行，不用担心哈。" },
+  { q: "之前交的书本费怎么只退了10块钱？", a: "书本费退款是按实际没领的书来算的哈，具体退了多少你可以问下财务那边看明细。" },
+  { q: "公选课学分不够怎么办？美育学分怎么修？", a: "公选课学分不足将影响毕业，请大家按照文件要求修满各类别规定学分。公选课每学期开放选课，请同学们留意通知提前做好选课准备。" },
+  { q: "学分预警怎么办？二课学分怎么补？", a: "二课学分预警了要赶紧补修哈，别拖到最后影响毕业。二课学分可以参加志愿活动或者到梦空间的活动来补，有活动就多参加。" },
+  { q: "毕业后档案怎么安排？档案去哪里？", a: "档案默认寄回生源地。大四上学期会组织大家填报派遣信息；若考取公务员、国企等具备档案接收资质的单位，需将调档函发给辅导员。" },
+  { q: "前置学历核查需要什么材料？毕业证复印件/照片可以吗？", a: "前置学历核查需要你提供大专毕业证相关材料哈。" },
+  { q: "在读证明/学籍证明怎么开？", a: "企业微信的一站式服务有相关流程，按流程申请。" },
+  { q: "成绩单怎么获取？", a: "学生可在集团系统下载打印学分绩点证明、在籍证明和学籍卡。可信电子成绩单已修改为教务处盖章，学生还是可以免费下载5份，之后下载要收费。\n\n下载地址：https://sontan.educationgroup.cn/cjd/auth" },
+  { q: "教务系统密码忘了怎么办？", a: "上班时间联系辅导员重置。" },
+  { q: "宿舍有矛盾/想调换宿舍怎么办？", a: "先尝试与舍友沟通协调。实在有矛盾可以来找辅导员聊聊，看能否协调换宿舍，但宿舍资源有限。" },
+  { q: "宿舍设施有问题（床响、维修等）怎么报修？", a: "宿舍设施小问题自己先试试解决哈，大问题报宿管或后勤处理。" },
+  { q: "补考/缓考怎么申请？缓考需要什么材料？", a: "缓考申请需要提前联系辅导员填写申请表。补考安排等教务通知。成绩复核联系辅导员。" },
+  { q: "四级/六级考试缺考会不会禁考？", a: "缺考是禁考一次哈，就是下一次不能报名了。如果想补假要在教务截止时间前提交说明和佐证材料，过了截止时间教务不收了。" },
+  { q: "奖学金怎么评定？综测怎么算？助学金怎么评定？", a: "评奖评优详情查看文件。" },
+  { q: "图书馆扫脸不行怎么办？校园卡怎么充值？", a: "图书馆扫脸的问题问下图书馆工作人员。" },
+  { q: "辅导员在办公室吗？什么时候方便找辅导员？", a: "辅导员办公室在S2508。上班时间 8:30-11:30，14:30-17:00。" },
+  { q: "辅导员联系方式？辅导员电话", a: "18024152625" },
+  { q: "心理压力大/情绪不好怎么办？", a: "可以来找辅导员聊。学校也有心理咨询室可以预约。" },
+  { q: "宿舍矛盾导致心理困扰怎么办？", a: "宿舍矛盾可以来先好好沟通，大家各退一步，做人留一线日后好相见嘛。实在不行再找辅导员协商。" },
+  { q: "勤工俭学怎么申请？校内有岗位吗？", a: "每学期学生处会统计校内勤工俭学岗位需求表，留意班群通知，及时提交申请表。" }
+];
+
+/* ================================================================
+   File Data — 政策文件（来自腾讯云 COS 公有读存储桶）
+   链接均为永久公开 URL（无签名，已 curl 验证 HTTP 200）
+   ================================================================ */
+var fileData = [
+  { id:'f01', category:'学分奖惩管理篇', sub:'二课学分',       title:'二课学分',       type:'zip', url:'https://troyi-1457797699.cos.ap-guangzhou.myqcloud.com/二课学分.zip',       size:'2.8MB', date:'2026-07' },
+  { id:'f02', category:'学分奖惩管理篇', sub:'德育学分',       title:'德育学分',       type:'zip', url:'https://troyi-1457797699.cos.ap-guangzhou.myqcloud.com/德育学分.zip',       size:'69KB',  date:'2026-07' },
+  { id:'f03', category:'学分奖惩管理篇', sub:'评优评先',       title:'评奖评优',       type:'zip', url:'https://troyi-1457797699.cos.ap-guangzhou.myqcloud.com/评奖评优.zip',       size:'778KB', date:'2026-07' },
+  { id:'f04', category:'学分奖惩管理篇', sub:'违纪处分',       title:'违纪处分',       type:'zip', url:'https://troyi-1457797699.cos.ap-guangzhou.myqcloud.com/违纪处分.zip',       size:'1.0MB', date:'2026-07' },
+  { id:'f05', category:'学生保障管理篇', sub:'家庭经济困难认定', title:'家庭经济困难认定', type:'zip', url:'https://troyi-1457797699.cos.ap-guangzhou.myqcloud.com/家庭经济困难认定.zip', size:'204B',  date:'2026-07' },
+  { id:'f06', category:'学生保障管理篇', sub:'生源地助学贷款',   title:'生源地助学贷款',   type:'zip', url:'https://troyi-1457797699.cos.ap-guangzhou.myqcloud.com/生源地助学贷款.zip',   size:'198B',  date:'2026-07' },
+  { id:'f07', category:'学生保障管理篇', sub:'医保政策',       title:'医保政策',       type:'zip', url:'https://troyi-1457797699.cos.ap-guangzhou.myqcloud.com/医保政策.zip',       size:'1.2MB', date:'2026-07' }
+];
+
+/* ================================================================
+   Keyword Extraction
+   ================================================================ */
+var STOP_WORDS = new Set([
+  "的","了","吗","呢","吧","啊","哈","哦","呀","嘛","呗","啦",
+  "怎么","什么","哪里","为什么","可以","怎样","如何","是不","有没有",
+  "这个","那个","哪个","有","是","不","要","会","能","想","去",
+  "在","和","与","或","让","给","对","从","到","用","被","把",
+  "很","都","也","还","就","才","又","再","太","好","很","最",
+  "我","你","他","她","它","我们","你们","他们",
+  "一个","一下","一点","一些","时候","已经","之前","之后","现在"
+]);
+
+function extractKeywords(text) {
+  // Normalize
+  var t = text.replace(/[？?？。！，、；：\s（）()【】\[\]]/g, '|').toLowerCase();
+  var parts = t.split('|');
+  var keywords = [];
+  for (var i = 0; i < parts.length; i++) {
+    var p = parts[i].trim();
+    if (p.length < 2) continue;
+    if (STOP_WORDS.has(p)) continue;
+    // Also try to extract meaningful substrings by removing stop words
+    var cleaned = p;
+    // Remove single stop chars and common prefixes
+    for (var sw = 0; sw < ['怎么','如何','什么','可以','是不','有没有','哪里','为什么','怎样'].length; sw++) {
+      var w = ['怎么','如何','什么','可以','是不','有没有','哪里','为什么','怎样'][sw];
+      if (cleaned.startsWith(w) && cleaned.length > w.length) {
+        cleaned = cleaned.slice(w.length);
+      }
+      if (cleaned.endsWith(w) && cleaned.length > w.length) {
+        cleaned = cleaned.slice(0, -w.length);
+      }
+    }
+    if (cleaned.length >= 2) keywords.push(cleaned);
+  }
+  return keywords;
+}
+
+/* ================================================================
+   Question Matching
+   ================================================================ */
+function matchQuestion(userInput) {
+  var userKW = extractKeywords(userInput);
+  if (userKW.length === 0) return null;
+
+  var bestMatch = null;
+  var bestScore = 0;
+
+  for (var i = 0; i < qaData.length; i++) {
+    var qKW = extractKeywords(qaData[i].q);
+    var score = 0;
+
+    // Bidirectional keyword overlap
+    for (var u = 0; u < userKW.length; u++) {
+      for (var q = 0; q < qKW.length; q++) {
+        if (userKW[u] === qKW[q]) {
+          score += 3;
+        } else if (qKW[q].includes(userKW[u]) || userKW[u].includes(qKW[q])) {
+          score += 1.5;
+        }
+      }
+    }
+
+    // Also check raw substring match for very short inputs
+    var rawInput = userInput.replace(/[？?。，！、；：\s]/g, '').toLowerCase();
+    var rawQ = qaData[i].q.replace(/[？?。，！、；：\s]/g, '').toLowerCase();
+    if (rawInput.length >= 2 && rawQ.includes(rawInput)) {
+      score += 5;
+    }
+    if (rawQ.length >= 2 && rawInput.includes(rawQ)) {
+      score += 5;
+    }
+
+    if (score > bestScore) {
+      bestScore = score;
+      bestMatch = qaData[i];
+    }
+  }
+
+  return bestScore >= 2.5 ? bestMatch : null;
+}
+
+/* ================================================================
+   Format answer: detect URLs and make them clickable
+   ================================================================ */
+function formatAnswer(text) {
+  var escaped = text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+  // Detect URLs
+  escaped = escaped.replace(
+    /(https?:\/\/[^\s，。！？、；\n]+)/g,
+    '<a href="$1" target="_blank" rel="noopener">$1</a>'
+  );
+  return escaped;
+}
+
+/* ================================================================
+   Typewriter Effect for Initial Welcome
+   ================================================================ */
+(function () {
+  var textEl = document.getElementById('typewriterText');
+  var cursorEl = document.getElementById('cursor');
+  var fullText = '你好！我是你的虚拟辅导员。关于入学、学业、校园生活等方面的问题，随时可以问我。也可以点击下方快捷问题开始对话～';
+  var index = 0;
+
+  function typeNext() {
+    if (index < fullText.length) {
+      textEl.textContent += fullText.charAt(index);
+      index++;
+      setTimeout(typeNext, 45 + Math.random() * 20);
+    } else {
+      if (cursorEl) cursorEl.style.display = 'none';
+    }
+  }
+
+  setTimeout(typeNext, 400);
+})();
+
+/* ================================================================
+   Typewriter Effect for AI Response
+   ================================================================ */
+function typewriterOutput(element, html, callback) {
+  // For answers with HTML (links), use a chunked approach
+  // Extract text nodes and type them out
+  var tempDiv = document.createElement('div');
+  tempDiv.innerHTML = html;
+
+  // Flatten to text + HTML segments
+  var segments = [];
+  function walk(node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      if (node.textContent) {
+        segments.push({ type: 'text', value: node.textContent });
+      }
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      if (node.tagName === 'A') {
+        segments.push({ type: 'html', value: node.outerHTML });
+      } else {
+        for (var c = 0; c < node.childNodes.length; c++) {
+          walk(node.childNodes[c]);
+        }
+      }
+    }
+  }
+  walk(tempDiv);
+
+  element.innerHTML = '';
+
+  var segIdx = 0;
+  var charIdx = 0;
+
+  function next() {
+    if (segIdx >= segments.length) {
+      if (callback) callback();
+      return;
+    }
+    var seg = segments[segIdx];
+    if (seg.type === 'html') {
+      element.insertAdjacentHTML('beforeend', seg.value);
+      segIdx++;
+      charIdx = 0;
+      setTimeout(next, 30);
+    } else {
+      if (charIdx < seg.value.length) {
+        element.textContent += seg.value.charAt(charIdx);
+        charIdx++;
+        setTimeout(next, 30 + Math.random() * 15);
+      } else {
+        segIdx++;
+        charIdx = 0;
+        setTimeout(next, 15);
+      }
+    }
+  }
+
+  next();
+}
+
+/* ================================================================
+   Send Message Flow
+   ================================================================ */
+function sendMessage(question) {
+  if (!question || !question.trim()) return;
+  question = question.trim();
+
+  var chatMessages = document.getElementById('chatMessages');
+
+  // 1. Add user bubble
+  var userMsg = document.createElement('div');
+  userMsg.className = 'user-message';
+  userMsg.innerHTML = '<div class="user-bubble">' + question.replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</div>';
+  chatMessages.appendChild(userMsg);
+
+  // 2. Add typing indicator
+  var typingId = 'typing-' + Date.now();
+  var typingEl = document.createElement('div');
+  typingEl.className = 'typing-indicator';
+  typingEl.id = typingId;
+  typingEl.innerHTML = '<div class="agent-avatar"></div><div class="typing-dots"><span></span><span></span><span></span></div>';
+  chatMessages.appendChild(typingEl);
+
+  // Scroll to bottom
+  scrollToBottom();
+
+  // 3. Match question after a brief delay
+  setTimeout(function () {
+    var matched = matchQuestion(question);
+    var answerHtml;
+
+    if (matched) {
+      answerHtml = formatAnswer(matched.a);
+    } else {
+      answerHtml = '当前克隆何老师无法解答，我去请示本体获取答案。';
+    }
+
+    // Remove typing indicator
+    var typing = document.getElementById(typingId);
+    if (typing) typing.remove();
+
+    // 4. Add AI response bubble with typewriter
+    var aiMsg = document.createElement('div');
+    aiMsg.className = 'ai-message' + (matched ? '' : ' ai-fallback');
+    aiMsg.innerHTML = '<div class="agent-avatar"></div><div class="ai-bubble-wrapper"><div class="ai-bubble"></div></div>';
+    chatMessages.appendChild(aiMsg);
+
+    var bubble = aiMsg.querySelector('.ai-bubble');
+    typewriterOutput(bubble, answerHtml, function () {
+      scrollToBottom();
+    });
+
+    scrollToBottom();
+  }, 600 + Math.random() * 400);
+}
+
+/* ================================================================
+   Scroll Helper
+   ================================================================ */
+function scrollToBottom() {
+  var mc = document.getElementById('mainContent');
+  setTimeout(function () {
+    mc.scrollTop = mc.scrollHeight;
+  }, 50);
+}
+
+/* ================================================================
+   Tab Switching
+   ================================================================ */
+function switchTab(tab) {
+  var views = { chat: 'chatView', home: 'homeView', kb: 'kbView' };
+  var tabs = document.querySelectorAll('.tab-btn');
+  var inputBar = document.getElementById('inputBar');
+
+  Object.keys(views).forEach(function (key) {
+    document.getElementById(views[key]).classList.toggle('active', key === tab);
+  });
+
+  tabs.forEach(function (btn) {
+    btn.classList.toggle('active', btn.getAttribute('data-tab') === tab);
+  });
+
+  if (tab === 'chat') {
+    inputBar.classList.remove('hidden');
+  } else {
+    inputBar.classList.add('hidden');
+  }
+}
+
+/* ================================================================
+   Event Listeners
+   ================================================================ */
+
+// Quick chips
+document.querySelectorAll('.quick-chip').forEach(function (chip) {
+  chip.addEventListener('click', function () {
+    var question = this.getAttribute('data-question');
+    sendMessage(question);
+  });
+});
+
+// Send button
+document.getElementById('sendBtn').addEventListener('click', function () {
+  var input = document.getElementById('questionInput');
+  var question = input.value.trim();
+  if (question) {
+    sendMessage(question);
+    input.value = '';
+  }
+});
+
+// Enter key
+document.getElementById('questionInput').addEventListener('keydown', function (e) {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    var question = this.value.trim();
+    if (question) {
+      sendMessage(question);
+      this.value = '';
+    }
+  }
+});
+
+// Knowledge cards -> drill into file list
+document.querySelectorAll('.knowledge-card').forEach(function (card) {
+  card.addEventListener('click', function () {
+    var cat = this.getAttribute('data-category');
+    if (cat) showKbDetail(cat);
+  });
+});
+
+/* ================================================================
+   Knowledge Base — drill-down & file view/download
+   ================================================================ */
+var KB_CATEGORY_LABELS = {
+  reward: '学分奖惩管理篇',
+  security: '学生保障管理篇',
+  campus: '校园内务管理篇',
+  party: '党团建设管理篇'
+};
+
+function showKbDetail(catKey) {
+  var catName = KB_CATEGORY_LABELS[catKey];
+  var files = fileData.filter(function (f) { return f.category === catName; });
+  var grid = document.getElementById('kbGrid');
+  var detail = document.getElementById('kbDetail');
+  var tagEl = document.getElementById('kbDetailTag');
+  var listEl = document.getElementById('kbFileList');
+  var emptyEl = document.getElementById('kbEmpty');
+
+  tagEl.textContent = catName;
+  listEl.innerHTML = '';
+
+  if (files.length === 0) {
+    emptyEl.style.display = 'block';
+    listEl.style.display = 'none';
+  } else {
+    emptyEl.style.display = 'none';
+    listEl.style.display = 'flex';
+    files.forEach(function (f) {
+      var item = document.createElement('div');
+      item.className = 'file-item';
+
+      var head = document.createElement('div');
+      head.className = 'file-item-head';
+      head.innerHTML =
+        '<div class="file-icon">📦</div>' +
+        '<div class="file-meta">' +
+          '<div class="file-title">' + f.title + '</div>' +
+          '<div class="file-sub">📂 ' + f.sub + ' · ' + f.size + '</div>' +
+        '</div>';
+
+      var actions = document.createElement('div');
+      actions.className = 'file-actions';
+
+      var viewBtn = document.createElement('button');
+      viewBtn.className = 'file-btn file-btn-view';
+      viewBtn.textContent = '查看';
+      viewBtn.addEventListener('click', function () { viewFile(f.url); });
+
+      var dlBtn = document.createElement('button');
+      dlBtn.className = 'file-btn file-btn-download';
+      dlBtn.textContent = '下载';
+      dlBtn.addEventListener('click', function () { downloadFile(f.url, f.title + '.' + f.type); });
+
+      actions.appendChild(viewBtn);
+      actions.appendChild(dlBtn);
+      item.appendChild(head);
+      item.appendChild(actions);
+      listEl.appendChild(item);
+    });
+  }
+
+  grid.style.display = 'none';
+  detail.style.display = 'block';
+  document.getElementById('mainContent').scrollTop = 0;
+}
+
+function showKbGrid() {
+  document.getElementById('kbGrid').style.display = 'block';
+  document.getElementById('kbDetail').style.display = 'none';
+}
+
+function viewFile(url) {
+  window.open(url, '_blank');
+}
+
+function downloadFile(url, filename) {
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  a.rel = 'noopener';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+}
+
+/* ================================================================
+   Toast
+   ================================================================ */
+var toastTimer = null;
+function showToast(message) {
+  var toast = document.getElementById('toast');
+  toast.textContent = message;
+  toast.classList.add('show');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () {
+    toast.classList.remove('show');
+  }, 2000);
+}
+
+// Expose for debugging
+window.qaData = qaData;
+window.matchQuestion = matchQuestion;
+</script>
+
+</body>
+</html>
